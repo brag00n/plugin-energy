@@ -650,6 +650,7 @@ class energy extends eqLogic {
 			'estimatedConsumption' => array(),
 			'measuredConsumption' => array(),
 			'translation' => array('other' => __('Autre', __FILE__), 'light' => __('Lumière', __FILE__), 'multimedia' => __('Multimedia', __FILE__), 'heating' => __('Chauffage', __FILE__), 'electrical' => __('Electroménager', __FILE__), 'automatism' => __('Automatisme', __FILE__)),
+			'equipment' => array(),
 			'object' => array(),
 			'total' => array('power' => 0, 'consumption' => 0, 'cost' => 0),
 			'consumptionUnite' => 'kWh',
@@ -795,6 +796,16 @@ class energy extends eqLogic {
 							$return['object'][$object->getName()][$value[0]][1] += floatval($value[1]);
 						} else {
 							$return['object'][$object->getName()][$value[0]] = array($value[0], floatval($value[1]));
+						}
+						// per equipment (pie chart of a clicked bar of the consumption by object graph)
+						$equipmentName = $energy->getName();
+						if (!isset($return['equipment'][$equipmentName])) {
+							$return['equipment'][$equipmentName] = array();
+						}
+						if (isset($return['equipment'][$equipmentName][$value[0]])) {
+							$return['equipment'][$equipmentName][$value[0]][1] += floatval($value[1]);
+						} else {
+							$return['equipment'][$equipmentName][$value[0]] = array($value[0], floatval($value[1]));
 						}
 					}
 
@@ -948,6 +959,11 @@ class energy extends eqLogic {
 			sort($value);
 			$value = array_values($value);
 		}
+		foreach ($return['equipment'] as &$value) {
+			sort($value);
+			$value = array_values($value);
+		}
+		unset($value);
 		// the power is the sum of instantaneous values that can carry decimals (an average over the cycle): whole watts
 		$return['total']['power'] = intval(round($return['total']['power']));
 		$return['total']['consumption'] = round($return['total']['consumption'], 2);

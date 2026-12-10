@@ -318,6 +318,8 @@ function getDatas(_object_id, _dateStart, _dateEnd) {
             name: i+' (kWh)',
             data:  data.result.datas.object[i],
             type: 'column',
+            point: {events: {click: function () { showEquipmentPie(this, data.result.datas); }}},
+            cursor: 'pointer',
             stack : 1,
             stacking : 'normal',
             dataGrouping: {
@@ -337,6 +339,55 @@ drawSimpleGraph('div_graphDetailConsumptionByObject',series,addCatchupBands(seri
 
 }
 });
+}
+
+// Click on a bar of "Consommation par objet": modal with a pie of the consumption of the equipments over the period of the
+// bar (a day or a month, the grouping of the graph). "Autre" = what the total counter measured and the equipments do not explain.
+function showEquipmentPie(_point, _datas) {
+    var start = _point.x;
+    var d = new Date(start);
+    var end = (groupBy == 'month') ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : start + 86400000;
+    var sumRange = function (points) {
+        var sum = 0;
+        (points || []).forEach(function (p) { if (p[0] >= start && p[0] < end) sum += p[1]; });
+        return sum;
+    };
+    var slices = [];
+    var known = 0;
+    for (var name in (_datas.equipment || {})) {
+        var value = sumRange(_datas.equipment[name]);
+        if (value > 0) {
+            slices.push({name: name, y: Math.round(value * 1000) / 1000});
+            known += value;
+        }
+    }
+    var measured = sumRange(_datas.measuredConsumption);
+    if (measured > known) {
+        slices.push({name: '{{Autre}}', y: Math.round((measured - known) * 1000) / 1000, color: '#95a5a6'});
+    }
+    slices.sort(function (a, b) { return b.y - a.y; });
+    var title = (groupBy == 'month') ? Highcharts.dateFormat('%B %Y', start) : Highcharts.dateFormat('%A %e %B %Y', start);
+    var box = bootbox.dialog({
+        title: '{{Répartition de la consommation}} - ' + title,
+        size: 'large',
+        message: '<div id="div_pieEquipment" style="height:420px;"></div>',
+        buttons: {close: {label: '{{Fermer}}', className: 'btn-default'}}
+    });
+    box.on('shown.bs.modal', function () {
+        if (slices.length == 0) {
+            $('#div_pieEquipment').html('<div class="alert alert-info">{{Aucune consommation sur cette période}}</div>');
+            return;
+        }
+        Highcharts.chart('div_pieEquipment', {
+            chart: {type: 'pie'},
+            title: {text: null},
+            credits: {enabled: false},
+            tooltip: {pointFormat: '<b>{point.y:.2f} kWh</b> ({point.percentage:.1f} %)'},
+            plotOptions: {pie: {allowPointSelect: true, cursor: 'pointer', showInLegend: true,
+                dataLabels: {enabled: true, format: '{point.name} : {point.y:.2f} kWh ({point.percentage:.1f} %)'}}},
+            series: [{name: '{{Consommation}}', data: slices}]
+        });
+    });
 }
 
 // The total consumption is drawn as TWO curves: the estimate (sum of the consumption the equipments are declared to
